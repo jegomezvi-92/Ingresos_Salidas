@@ -190,7 +190,7 @@
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Destino y asunto</span>
-            <span class="text-[11px] font-mono text-slate-300">jegomezvi@gmail.com</span>
+            <span class="text-[11px] font-mono text-slate-300">jefferson.gomez@fourpointsmining.com</span>
           </div>
           <div class="font-mono text-xs text-emerald-400 break-all" id="previewSubject">Asunto: Ingreso TPO-###</div>
           <div class="font-mono text-xs text-amber-300 break-all" id="previewFile">Ejemplo: TPO-###_01_Tara_bascula.jpg</div>
@@ -280,7 +280,7 @@
       <div class="flex items-start justify-between gap-2">
         <div>
           <h3 class="text-base font-extrabold text-white">Enviar por correo</h3>
-          <p class="text-xs text-slate-400 mt-0.5">Destino: <span class="font-mono text-amber-300">jegomezvi@gmail.com</span></p>
+          <p class="text-xs text-slate-400 mt-0.5">Destino: <span class="font-mono text-amber-300">jefferson.gomez@fourpointsmining.com</span></p>
         </div>
         <button type="button" onclick="closeSendModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300" aria-label="Cerrar">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -295,7 +295,7 @@
         </div>
         <div id="sendModalSubject" class="font-mono text-sm font-bold text-white break-all">Ingreso TPO-123</div>
         <div class="grid grid-cols-2 gap-2 pt-1">
-          <button type="button" onclick="copyText('jegomezvi@gmail.com', 'Correo copiado')"
+          <button type="button" onclick="copyText('jefferson.gomez@fourpointsmining.com', 'Correo copiado')"
             class="py-2 px-2.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
             Copiar correo
           </button>
@@ -310,9 +310,9 @@
       <div class="space-y-2.5">
         <!-- 1. Web Share API (Móvil con archivos adjuntos) -->
         <button id="btnNativeShare" type="button" onclick="sendViaNativeShare()"
-          class="w-full py-3.5 px-4 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 transition shadow-md">
+          class="w-full py-3.5 px-4 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 transition shadow-md disabled:opacity-60">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-          <span>Compartir fotos por Gmail / App (Móvil)</span>
+          <span id="btnNativeShareText">Compartir fotos por Gmail / App (Móvil)</span>
         </button>
 
         <!-- 2. Webhook / Power Automate directo (si está configurado) -->
@@ -326,7 +326,7 @@
         <button type="button" onclick="openMailto()"
           class="w-full py-3 px-4 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 flex items-center justify-center gap-2 transition">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-          <span>Abrir correo prellenado (mailto:)</span>
+          <span>Abrir correo sin adjuntos (mailto:)</span>
         </button>
 
         <!-- 4. Descargar fotos sueltas -->
@@ -338,7 +338,7 @@
       </div>
 
       <p class="text-[11px] text-slate-400 leading-relaxed">
-        Por seguridad del navegador, en PC <span class="font-mono text-slate-300">mailto:</span> no adjunta archivos automáticamente. Descarga las fotos sueltas y arrástralas al correo, o configura un <span class="text-amber-300 font-semibold">Webhook</span> para envío automático.
+        <strong>Importante:</strong> Usa <span class="text-emerald-400 font-semibold">"Compartir fotos por Gmail / App"</span> para que las fotos vayan adjuntas (en Gmail solo pega el correo y el asunto). El botón <span class="font-mono text-slate-300">mailto:</span> por seguridad del navegador <strong>no adjunta archivos</strong>.
       </p>
     </div>
   </div>
@@ -414,7 +414,7 @@
     // =========================================================================
     // CONSTANTES Y DEFINICIÓN DE CATEGORÍAS POR OPERACIÓN
     // =========================================================================
-    const TARGET_EMAIL = 'jegomezvi@gmail.com';
+    const TARGET_EMAIL = 'jefferson.gomez@fourpointsmining.com';
     const WEBHOOK_STORAGE_KEY = 'volquetas_webhook_url_v1';
     const HISTORY_STORAGE_KEY = 'volquetas_tpo_history_v1';
 
@@ -443,7 +443,8 @@
       photos: {},       // { [catId]: Array<{ id, file, url, ext, size, fromCamera, capturedAt }> }
       activeCategoryId: null,
       currentTrip: 1,
-      tripRecorded: false
+      tripRecorded: false,
+      preparedFiles: null
     };
 
     // Referencias DOM principales
@@ -1195,7 +1196,7 @@
     // =========================================================================
     // ENVÍO POR CORREO Y DESCARGA
     // =========================================================================
-    function openSendModal() {
+    async function openSendModal() {
       if (!validateBeforeAction()) return;
 
       const categories = getActiveCategories();
@@ -1220,7 +1221,27 @@
         }
       }
 
+      // Pre-preparar archivos al abrir el modal para no perder el gesto del usuario en Android al compartir
+      state.preparedFiles = null;
+      const btnShare = document.getElementById('btnNativeShare');
+      const btnShareText = document.getElementById('btnNativeShareText');
+      if (btnShare && btnShareText) {
+        btnShare.disabled = true;
+        btnShareText.textContent = 'Preparando fotos adjuntas...';
+      }
+
       document.getElementById('sendModal').classList.remove('hidden');
+
+      try {
+        state.preparedFiles = await buildRenamedFiles();
+      } catch (e) {
+        state.preparedFiles = null;
+      } finally {
+        if (btnShare && btnShareText) {
+          btnShare.disabled = false;
+          btnShareText.textContent = 'Compartir fotos por Gmail / App (Móvil)';
+        }
+      }
     }
 
     function closeSendModal() {
@@ -1231,9 +1252,9 @@
       const btn = document.getElementById('btnNativeShare');
       btn.disabled = true;
       try {
-        const files = await buildRenamedFiles();
+        const files = state.preparedFiles || await buildRenamedFiles();
         const subject = getEmailSubject();
-        const body = `Registro fotográfico: ${subject}\nFecha: ${getTodayISO()}\nDestino: ${TARGET_EMAIL}\nArchivos (${files.length}):\n${files.map(f => '- ' + f.name).join('\n')}`;
+        const body = `Para: ${TARGET_EMAIL}\nAsunto: ${subject}\nFecha: ${getTodayISO()}\nArchivos (${files.length}):\n${files.map(f => '- ' + f.name).join('\n')}`;
 
         if (navigator.canShare && navigator.canShare({ files })) {
           await navigator.share({
@@ -1242,13 +1263,17 @@
             text: body
           });
           recordCurrentTripIfNeeded();
-          showToast('Abriendo app para enviar fotos...', 'success');
+          showToast('Abriendo app para enviar fotos adjuntas...', 'success');
+        } else if (navigator.share) {
+          await navigator.share({ files });
+          recordCurrentTripIfNeeded();
+          showToast('Abriendo app para compartir fotos...', 'success');
         } else {
-          showToast('Tu navegador no permite compartir archivos directamente. Usa mailto o Descargar.', 'info');
+          showToast('Tu navegador no permite compartir archivos directamente. Usa Descargar.', 'info');
         }
       } catch (err) {
         if (err && err.name !== 'AbortError') {
-          showToast('No se pudo compartir los archivos en este dispositivo.', 'error');
+          showToast('No se pudieron adjuntar las fotos en este navegador. Usa Descargar.', 'error');
         }
       } finally {
         btn.disabled = false;
