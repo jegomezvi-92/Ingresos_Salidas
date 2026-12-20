@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Volquetas — Registro Fotográfico</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Estilos base y scrollbar discreta */
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .safe-bottom {
+      padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+
+  <!-- CONTENEDOR DE NOTIFICACIONES (TOAST) -->
+  <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- HEADER FIJO SUPERIOR -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Ícono industrial de volqueta en SVG -->
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+            <path d="M15 18H9"/>
+            <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
+            <circle cx="17" cy="18" r="2"/>
+            <circle cx="7" cy="18" r="2"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Control de Volquetas</h1>
+          <p class="text-[11px] sm:text-xs font-medium text-amber-400 uppercase tracking-wider truncate">Renombrado &amp; Envío por Correo</p>
+        </div>
+      </div>
+
+      <!-- Indicador rápido de progreso en header -->
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="text-right hidden sm:block">
+          <div id="headerProgressText" class="text-xs font-bold text-slate-200">0/6 pasos</div>
+          <div id="headerPhotosCount" class="text-[11px] text-slate-400">0 fotos</div>
+        </div>
+        <div id="headerPct" class="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-extrabold text-amber-400">
+          0%
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra fina de progreso -->
+    <div class="w-full h-1 bg-slate-800">
+      <div id="progressBar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4 safe-bottom">
+
+    <!-- 1. SELECTOR DE OPERACIÓN: RECEPCIÓN / DESPACHO -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-md" aria-label="Tipo de operación">
+      <button id="tabRecepcion" type="button" onclick="setOperation('REC')"
+        class="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all duration-200 bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>
+        </svg>
+        <span>Recepción</span>
+      </button>
+
+      <button id="tabDespacho" type="button" onclick="setOperation('DES')"
+        class="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all duration-200 text-slate-300 hover:bg-slate-800">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>
+        </svg>
+        <span>Despacho</span>
+      </button>
+    </section>
+
+    <!-- 2. IDENTIFICACIÓN (SOLO TPO-### O PL-####) -->
+    <section class="bg-slate-900 border border-slate-700/80 rounded-2xl p-4 sm:p-5 shadow-md space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+          <span id="opDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          Identificación
+        </h2>
+        <span id="opBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          INGRESO (TPO)
+        </span>
+      </div>
+
+      <!-- Campo único con prefijo fijo dinámico -->
+      <div>
+        <label id="codeFieldLabel" for="inputCodeDigits" class="block text-xs font-semibold text-slate-300 mb-1.5">
+          Número de Lote (TPO-###) <span class="text-amber-400">*</span>
+        </label>
+        <div class="flex items-stretch rounded-xl overflow-hidden border border-slate-600 focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20 bg-slate-950 transition">
+          <span id="codePrefix" class="px-4 flex items-center justify-center bg-slate-800 text-amber-400 font-mono font-extrabold text-base sm:text-lg border-r border-slate-700 select-none">
+            TPO-
+          </span>
+          <input id="inputCodeDigits" type="text" inputmode="numeric" maxlength="3" placeholder="123" autocomplete="off"
+            class="flex-1 min-w-0 bg-transparent px-4 py-3.5 text-white font-mono font-bold text-lg tracking-widest placeholder:text-slate-600 outline-none" />
+          <span id="codeCounter" class="px-3 flex items-center justify-center text-xs font-mono font-bold text-slate-500 select-none">
+            0/3
+          </span>
+        </div>
+        <p id="codeHelper" class="text-[11px] text-slate-400 mt-1.5">
+          Ingresa solo los 3 dígitos del lote. El asunto del correo será <span class="font-mono text-amber-300">Ingreso TPO-###</span>.
+        </p>
+
+        <!-- Control de viajes (solo visible en Recepción TPO) -->
+        <div id="tripControlBar" class="mt-3 flex flex-wrap items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="tripBadge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
+              Viaje 1
+            </span>
+            <span id="tripStatusText" class="text-[11px] text-slate-400 truncate">
+              Primer ingreso registrado para este TPO.
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="adjustTrip(-1)" title="Reducir número de viaje"
+              class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm flex items-center justify-center transition">−</button>
+            <span id="tripNumberDisplay" class="w-6 text-center font-mono text-xs font-bold text-white">1</span>
+            <button type="button" onclick="adjustTrip(1)" title="Aumentar número de viaje"
+              class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm flex items-center justify-center transition">+</button>
+            <button type="button" onclick="suggestNextTpo()"
+              class="ml-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 border border-slate-700 text-[11px] font-bold text-slate-200 transition">
+              Sugerir sig.
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Opciones y vista previa en vivo -->
+      <div class="pt-3 border-t border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-4">
+            <!-- Toggle de compresión -->
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+              <input id="toggleCompress" type="checkbox" checked class="sr-only peer" />
+              <div class="w-10 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all relative peer-checked:bg-emerald-600"></div>
+              <span class="text-xs font-semibold text-slate-300">Optimizar fotos (1920px)</span>
+            </label>
+
+            <!-- Toggle de marca de agua -->
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+              <input id="toggleWatermark" type="checkbox" checked class="sr-only peer" />
+              <div class="w-10 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all relative peer-checked:bg-amber-500"></div>
+              <span class="text-xs font-semibold text-slate-300">Marca de agua en foto</span>
+            </label>
+          </div>
+
+          <button type="button" onclick="openConfigModal()"
+            class="text-xs font-bold text-slate-400 hover:text-amber-300 flex items-center gap-1.5 transition py-1 px-2 rounded-lg hover:bg-slate-800">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            <span>Avanzado (Webhook)</span>
+          </button>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Destino y asunto</span>
+            <span class="text-[11px] font-mono text-slate-300">jegomezvi@gmail.com</span>
+          </div>
+          <div class="font-mono text-xs text-emerald-400 break-all" id="previewSubject">Asunto: Ingreso TPO-###</div>
+          <div class="font-mono text-xs text-amber-300 break-all" id="previewFile">Ejemplo: TPO-###_01_Tara_bascula.jpg</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. LISTA DINÁMICA DE CATEGORÍAS DE FOTOS -->
+    <section class="space-y-3" aria-label="Categorías de fotos">
+      <div class="flex items-center justify-between gap-2 px-1">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">
+          Registro fotográfico
+        </h2>
+        <span id="mobileProgressText" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">
+          0/6 pasos completos
+        </span>
+      </div>
+
+      <!-- Contenedor donde se renderizan las tarjetas de cada paso -->
+      <div id="categoriesContainer" class="space-y-3"></div>
+
+      <!-- Botón opcional para agregar un paso extra -->
+      <button type="button" onclick="openExtraModal()"
+        class="w-full py-3 px-4 rounded-xl border border-dashed border-slate-700 hover:border-amber-500/60 bg-slate-900/50 hover:bg-slate-900 text-slate-300 hover:text-amber-300 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14"/><path d="M5 12h14"/>
+        </svg>
+        <span>Agregar foto / observación adicional</span>
+      </button>
+    </section>
+
+    <!-- 4. RESUMEN DE ARCHIVOS RENOMBRADOS -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Archivos listos para envío</h3>
+        <div class="flex items-center gap-2">
+          <span id="summarySizeBadge" class="text-[11px] font-mono text-slate-400">0.0 MB</span>
+          <span id="summaryBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-200">0 archivos</span>
+        </div>
+      </div>
+      <div id="summaryList" class="bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs space-y-1.5 max-h-56 overflow-y-auto">
+        <p class="text-slate-500 font-sans text-xs text-center py-3">Aún no has agregado fotos.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BARRA INFERIOR FIJA DE ACCIONES PRINCIPALES -->
+  <footer class="fixed bottom-0 left-0 right-0 z-30 bg-slate-900/95 backdrop-blur-md border-t border-slate-700 shadow-2xl">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+      <button id="btnSendEmail" type="button" onclick="openSendModal()"
+        class="flex-1 py-3.5 px-5 rounded-xl font-extrabold text-sm sm:text-base bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="20" height="16" x="2" y="4" rx="2"/>
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+        </svg>
+        <span id="btnSendEmailText">Enviar por correo</span>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="downloadLoosePhotos()"
+          class="flex-1 sm:flex-none py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 flex items-center justify-center gap-1.5 transition"
+          title="Descargar fotos sueltas renombradas">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Descargar</span>
+        </button>
+
+        <button type="button" onclick="openClearModal()"
+          class="flex-1 sm:flex-none py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 hover:bg-rose-950/80 border border-slate-600 hover:border-rose-500/60 text-slate-300 hover:text-rose-200 flex items-center justify-center gap-1.5 transition"
+          title="Limpiar y comenzar nueva volqueta">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+          </svg>
+          <span>Nueva</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL: ENVIAR POR CORREO -->
+  <div id="sendModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeSendModal()">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Enviar por correo</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Destino: <span class="font-mono text-amber-300">jegomezvi@gmail.com</span></p>
+        </div>
+        <button type="button" onclick="closeSendModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300" aria-label="Cerrar">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Asunto y botón copiar -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Asunto automático</span>
+          <span id="sendModalCount" class="text-[11px] font-bold text-emerald-400">0 fotos</span>
+        </div>
+        <div id="sendModalSubject" class="font-mono text-sm font-bold text-white break-all">Ingreso TPO-123</div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="copyText('jegomezvi@gmail.com', 'Correo copiado')"
+            class="py-2 px-2.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            Copiar correo
+          </button>
+          <button type="button" onclick="copyText(getEmailSubject(), 'Asunto copiado')"
+            class="py-2 px-2.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            Copiar asunto
+          </button>
+        </div>
+      </div>
+
+      <!-- Opciones de envío -->
+      <div class="space-y-2.5">
+        <!-- 1. Web Share API (Móvil con archivos adjuntos) -->
+        <button id="btnNativeShare" type="button" onclick="sendViaNativeShare()"
+          class="w-full py-3.5 px-4 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 transition shadow-md">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          <span>Compartir fotos por Gmail / App (Móvil)</span>
+        </button>
+
+        <!-- 2. Webhook / Power Automate directo (si está configurado) -->
+        <button id="btnWebhookSend" type="button" onclick="sendViaWebhook()"
+          class="hidden w-full py-3.5 px-4 rounded-xl font-bold text-sm bg-amber-500 hover:bg-amber-400 text-slate-950 flex items-center justify-center gap-2 transition shadow-md">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          <span>Enviar directo (Webhook / Power Automate)</span>
+        </button>
+
+        <!-- 3. Mailto (PC / respaldo) -->
+        <button type="button" onclick="openMailto()"
+          class="w-full py-3 px-4 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          <span>Abrir correo prellenado (mailto:)</span>
+        </button>
+
+        <!-- 4. Descargar fotos sueltas -->
+        <button type="button" onclick="downloadLoosePhotos()"
+          class="w-full py-3 px-4 rounded-xl font-bold text-sm bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Descargar fotos sueltas para adjuntar</span>
+        </button>
+      </div>
+
+      <p class="text-[11px] text-slate-400 leading-relaxed">
+        Por seguridad del navegador, en PC <span class="font-mono text-slate-300">mailto:</span> no adjunta archivos automáticamente. Descarga las fotos sueltas y arrástralas al correo, o configura un <span class="text-amber-300 font-semibold">Webhook</span> para envío automático.
+      </p>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURACIÓN AVANZADA (WEBHOOK) -->
+  <div id="configModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeConfigModal()">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <h3 class="text-base font-bold text-white">Envío directo (Opcional)</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Si tienes un flujo HTTP de <strong>Power Automate</strong> o un endpoint compatible con <span class="font-mono">multipart/form-data</span>, pega la URL aquí para enviar las fotos renombradas en segundo plano. Se guarda solo en este dispositivo.
+      </p>
+      <div>
+        <label for="webhookUrlInput" class="block text-xs font-semibold text-slate-300 mb-1.5">URL del Webhook / Endpoint</label>
+        <input id="webhookUrlInput" type="url" placeholder="https://prod-xx.logic.azure.com/..."
+          class="w-full rounded-xl bg-slate-950 border border-slate-600 focus:border-amber-500 px-3.5 py-3 text-white text-xs font-mono outline-none" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfigModal()" class="px-4 py-2.5 rounded-xl font-bold text-sm bg-slate-800 text-slate-300 hover:bg-slate-700">Cancelar</button>
+        <button type="button" onclick="saveWebhookConfig()" class="px-4 py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-slate-950 hover:bg-amber-400">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGREGAR PASO EXTRA -->
+  <div id="extraModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeExtraModal()">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <h3 class="text-base font-bold text-white">Agregar paso adicional</h3>
+      <p class="text-xs text-slate-300">Escribe el nombre de la foto extra que deseas registrar para esta volqueta.</p>
+      <div>
+        <label for="extraLabelInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Nombre del paso</label>
+        <input id="extraLabelInput" type="text" placeholder="Ej: Novedad carpa" maxlength="40"
+          class="w-full rounded-xl bg-slate-950 border border-slate-600 focus:border-amber-500 px-3.5 py-3 text-white text-sm outline-none" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeExtraModal()" class="px-4 py-2.5 rounded-xl font-bold text-sm bg-slate-800 text-slate-300 hover:bg-slate-700">Cancelar</button>
+        <button type="button" onclick="confirmAddExtraCategory()" class="px-4 py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-slate-950 hover:bg-amber-400">Agregar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: VER FOTO AMPLIADA -->
+  <div id="previewModal" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-sm flex items-center justify-center p-4" onclick="closePreviewModal()">
+    <div class="relative w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-800 bg-slate-950">
+        <div id="previewModalName" class="font-mono text-xs text-amber-300 truncate">foto.jpg</div>
+        <button type="button" onclick="closePreviewModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200" aria-label="Cerrar vista previa">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-2 bg-black flex items-center justify-center">
+        <img id="previewModalImg" src="" alt="Vista previa de foto" class="max-h-[75vh] w-auto rounded-lg object-contain" />
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMAR LIMPIAR FORMULARIO -->
+  <div id="clearModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeClearModal()">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <h3 class="text-base font-bold text-white">¿Iniciar nueva volqueta?</h3>
+      <p class="text-sm text-slate-300">Se eliminarán todas las fotos cargadas y se limpiará el número de lote/pila actual.</p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeClearModal()" class="px-4 py-2.5 rounded-xl font-bold text-sm bg-slate-800 text-slate-300 hover:bg-slate-700">Cancelar</button>
+        <button type="button" onclick="confirmClearAll()" class="px-4 py-2.5 rounded-xl font-bold text-sm bg-rose-600 text-white hover:bg-rose-500">Sí, limpiar todo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUTS FILE OCULTOS (Uno para cámara y otro para galería) -->
+  <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+  <input id="galleryInput" type="file" accept="image/*" multiple class="hidden" />
+
+  <script>
+    // =========================================================================
+    // CONSTANTES Y DEFINICIÓN DE CATEGORÍAS POR OPERACIÓN
+    // =========================================================================
+    const TARGET_EMAIL = 'jegomezvi@gmail.com';
+    const WEBHOOK_STORAGE_KEY = 'volquetas_webhook_url_v1';
+    const HISTORY_STORAGE_KEY = 'volquetas_tpo_history_v1';
+
+    const BASE_CATEGORIES = {
+      REC: [
+        { id: 'rec_01', order: '01', label: 'Tara bascula', slug: 'Tara_bascula', minPhotos: 1 },
+        { id: 'rec_02', order: '02', label: 'Ingreso', slug: 'Ingreso', minPhotos: 1 },
+        { id: 'rec_03', order: '03', label: 'Peso lleno', slug: 'Peso_lleno', minPhotos: 1 },
+        { id: 'rec_04', order: '04', label: 'Descargue', slug: 'Descargue', minPhotos: 1 },
+        { id: 'rec_05', order: '05', label: 'Peso vacío', slug: 'Peso_vacio', minPhotos: 1 },
+        { id: 'rec_06', order: '06', label: 'Salida', slug: 'Salida', minPhotos: 1 }
+      ],
+      DES: [
+        { id: 'des_01', order: '01', label: 'Peso tara', slug: 'Peso_tara', minPhotos: 1 },
+        { id: 'des_02', order: '02', label: 'Peso vacío', slug: 'Peso_vacio', minPhotos: 1 },
+        { id: 'des_03', order: '03', label: 'Proceso de cargue', slug: 'Proceso_de_cargue', minPhotos: 1 },
+        { id: 'des_04', order: '04', label: 'Peso lleno', slug: 'Peso_lleno', minPhotos: 1 },
+        { id: 'des_05', order: '05', label: 'Formato despacho', slug: 'Formato_despacho', minPhotos: 1 }
+      ]
+    };
+
+    // Estado de la aplicación
+    const state = {
+      operation: 'REC', // 'REC' | 'DES'
+      extraCategories: { REC: [], DES: [] },
+      photos: {},       // { [catId]: Array<{ id, file, url, ext, size, fromCamera, capturedAt }> }
+      activeCategoryId: null,
+      currentTrip: 1,
+      tripRecorded: false
+    };
+
+    // Referencias DOM principales
+    const inputCodeDigits = document.getElementById('inputCodeDigits');
+    const toggleCompress = document.getElementById('toggleCompress');
+    const toggleWatermark = document.getElementById('toggleWatermark');
+    const cameraInput = document.getElementById('cameraInput');
+    const galleryInput = document.getElementById('galleryInput');
+
+    // =========================================================================
+    // HISTORIAL DE TPO Y VIAJES (LOCALSTORAGE)
+    // =========================================================================
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        if (!raw) return { lastTpo: 0, tpoTrips: {} };
+        const parsed = JSON.parse(raw);
+        return {
+          lastTpo: Number.isFinite(parsed.lastTpo) ? parsed.lastTpo : 0,
+          tpoTrips: (parsed.tpoTrips && typeof parsed.tpoTrips === 'object') ? parsed.tpoTrips : {}
+        };
+      } catch (e) {
+        return { lastTpo: 0, tpoTrips: {} };
+      }
+    }
+
+    function saveHistory(history) {
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
+      } catch (e) {
+        // Ignorar si el almacenamiento está restringido
+      }
+    }
+
+    function getSuggestedTpoDigits() {
+      const history = loadHistory();
+      const nextNum = Math.min(999, Math.max(1, (history.lastTpo || 0) + 1));
+      return String(nextNum).padStart(3, '0');
+    }
+
+    function suggestNextTpo(showNotice = true) {
+      if (state.operation !== 'REC') return;
+      inputCodeDigits.value = getSuggestedTpoDigits();
+      state.tripRecorded = false;
+      syncTripForCurrentTpo();
+      updateAllViews();
+      if (showNotice) {
+        showToast(`Siguiente TPO sugerido: TPO-${inputCodeDigits.value}`, 'info');
+      }
+    }
+
+    function syncTripForCurrentTpo() {
+      if (state.operation !== 'REC') {
+        state.currentTrip = 1;
+        return;
+      }
+      const meta = getCodeMeta();
+      if (!meta.isComplete) {
+        state.currentTrip = 1;
+        return;
+      }
+      const history = loadHistory();
+      const previousTrips = history.tpoTrips[meta.formatted] || 0;
+      state.currentTrip = previousTrips + 1;
+    }
+
+    function adjustTrip(delta) {
+      if (state.operation !== 'REC') return;
+      state.currentTrip = Math.max(1, state.currentTrip + delta);
+      updateAllViews();
+    }
+
+    function recordCurrentTripIfNeeded() {
+      if (state.operation !== 'REC' || state.tripRecorded) return;
+      const meta = getCodeMeta();
+      if (!meta.isComplete) return;
+
+      const history = loadHistory();
+      const numVal = parseInt(meta.digits, 10);
+      if (!Number.isNaN(numVal) && numVal >= (history.lastTpo || 0)) {
+        history.lastTpo = numVal;
+      }
+      const currentSaved = history.tpoTrips[meta.formatted] || 0;
+      history.tpoTrips[meta.formatted] = Math.max(currentSaved, state.currentTrip);
+      saveHistory(history);
+      state.tripRecorded = true;
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN
+    // =========================================================================
+    function init() {
+      if (inputCodeDigits) {
+        inputCodeDigits.addEventListener('input', () => {
+          const maxLen = state.operation === 'REC' ? 3 : 4;
+          inputCodeDigits.value = inputCodeDigits.value.replace(/\D/g, '').slice(0, maxLen);
+          state.tripRecorded = false;
+          syncTripForCurrentTpo();
+          updateAllViews();
+        });
+      }
+
+      if (toggleCompress) {
+        toggleCompress.addEventListener('change', updateAllViews);
+      }
+
+      if (toggleWatermark) {
+        toggleWatermark.addEventListener('change', updateAllViews);
+      }
+
+      if (cameraInput) {
+        cameraInput.addEventListener('change', (e) => handleFilesSelected(e.target.files, cameraInput, true));
+      }
+
+      if (galleryInput) {
+        galleryInput.addEventListener('change', (e) => handleFilesSelected(e.target.files, galleryInput, false));
+      }
+
+      const extraLabelInput = document.getElementById('extraLabelInput');
+      if (extraLabelInput) {
+        extraLabelInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') confirmAddExtraCategory();
+        });
+      }
+
+      // Sugerir el siguiente TPO al abrir en modo Recepción
+      if (state.operation === 'REC' && !inputCodeDigits.value) {
+        inputCodeDigits.value = getSuggestedTpoDigits();
+      }
+
+      syncTripForCurrentTpo();
+      syncOperationUI();
+      renderCategories();
+      updateAllViews();
+    }
+
+    // =========================================================================
+    // UTILIDADES
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const styles = {
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-100',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-100',
+        info: 'bg-slate-900/95 border-amber-500/60 text-slate-100'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold shadow-2xl backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getActiveCategories() {
+      return [...BASE_CATEGORIES[state.operation], ...state.extraCategories[state.operation]];
+    }
+
+    function toSnakeSlug(str) {
+      const cleaned = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9\s]/g, ' ').trim();
+      if (!cleaned) return 'Extra';
+      return cleaned.split(/\s+/).join('_');
+    }
+
+    function getFileExtension(file) {
+      if (file && file.name && file.name.includes('.')) {
+        const ext = file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (ext) return ext === 'jpeg' ? 'jpg' : ext;
+      }
+      if (file && file.type && file.type.includes('png')) return 'png';
+      if (file && file.type && file.type.includes('webp')) return 'webp';
+      return 'jpg';
+    }
+
+    function getCodeMeta() {
+      const isRec = state.operation === 'REC';
+      const prefix = isRec ? 'TPO-' : 'PL-';
+      const expected = isRec ? 3 : 4;
+      const digits = (inputCodeDigits.value || '').replace(/\D/g, '').slice(0, expected);
+      const placeholder = isRec ? '###' : '####';
+      const isComplete = digits.length === expected;
+      const formatted = digits.length > 0 ? `${prefix}${digits}` : `${prefix}${placeholder}`;
+      return { isRec, prefix, expected, digits, isComplete, formatted };
+    }
+
+    function getEmailSubject() {
+      const { isRec, formatted } = getCodeMeta();
+      if (isRec) {
+        return state.currentTrip > 1 ? `Ingreso ${formatted} - Viaje ${state.currentTrip}` : `Ingreso ${formatted}`;
+      }
+      return `Despacho ${formatted}`;
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatWatermarkTimestamp(dateObj = new Date()) {
+      const dd = String(dateObj.getDate()).padStart(2, '0');
+      const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const yyyy = dateObj.getFullYear();
+      const hh = String(dateObj.getHours()).padStart(2, '0');
+      const mi = String(dateObj.getMinutes()).padStart(2, '0');
+      const ss = String(dateObj.getSeconds()).padStart(2, '0');
+      return `${dd}/${mm}/${yyyy}  ${hh}:${mi}:${ss}`;
+    }
+
+    function buildFileName(category, indexInCategory, totalInCategory, ext = 'jpg') {
+      const { isRec, formatted } = getCodeMeta();
+      const tripTag = (isRec && state.currentTrip > 1) ? `_V${state.currentTrip}` : '';
+      let suffix = '';
+      if (totalInCategory > 1) {
+        suffix = `_${String(indexInCategory + 1).padStart(2, '0')}`;
+      }
+      const safeExt = toggleCompress.checked ? 'jpg' : (ext || 'jpg').toLowerCase();
+      return `${formatted}${tripTag}_${category.order}_${category.slug}${suffix}.${safeExt}`;
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function buildFileName(category, indexInCategory, totalInCategory, ext = 'jpg') {
+      const { formatted } = getCodeMeta();
+      let suffix = '';
+      if (totalInCategory > 1) {
+        suffix = `_${String(indexInCategory + 1).padStart(2, '0')}`;
+      }
+      const safeExt = toggleCompress.checked ? 'jpg' : (ext || 'jpg').toLowerCase();
+      return `${formatted}_${category.order}_${category.slug}${suffix}.${safeExt}`;
+    }
+
+    // =========================================================================
+    // OPERACIÓN (RECEPCIÓN / DESPACHO)
+    // =========================================================================
+    function syncOperationUI() {
+      const tabRec = document.getElementById('tabRecepcion');
+      const tabDes = document.getElementById('tabDespacho');
+      const opBadge = document.getElementById('opBadge');
+      const opDot = document.getElementById('opDot');
+      const label = document.getElementById('codeFieldLabel');
+      const prefix = document.getElementById('codePrefix');
+      const helper = document.getElementById('codeHelper');
+      const tripControlBar = document.getElementById('tripControlBar');
+
+      if (state.operation === 'REC') {
+        tabRec.className = 'flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all duration-200 bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20';
+        tabDes.className = 'flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all duration-200 text-slate-300 hover:bg-slate-800';
+        opBadge.textContent = 'INGRESO (TPO)';
+        opBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        opDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.innerHTML = 'Número de Lote (TPO-###) <span class="text-amber-400">*</span>';
+        prefix.textContent = 'TPO-';
+        prefix.className = 'px-4 flex items-center justify-center bg-slate-800 text-amber-400 font-mono font-extrabold text-base sm:text-lg border-r border-slate-700 select-none';
+        inputCodeDigits.maxLength = 3;
+        inputCodeDigits.placeholder = '123';
+        inputCodeDigits.value = inputCodeDigits.value.slice(0, 3);
+        helper.innerHTML = 'Ingresa solo los 3 dígitos del lote. El asunto del correo será <span class="font-mono text-amber-300">Ingreso TPO-###</span>.';
+        if (tripControlBar) tripControlBar.classList.remove('hidden');
+      } else {
+        tabDes.className = 'flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all duration-200 bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20';
+        tabRec.className = 'flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all duration-200 text-slate-300 hover:bg-slate-800';
+        opBadge.textContent = 'DESPACHO (PL)';
+        opBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        opDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        label.innerHTML = 'Número de Pila (PL-####) <span class="text-emerald-400">*</span>';
+        prefix.textContent = 'PL-';
+        prefix.className = 'px-4 flex items-center justify-center bg-slate-800 text-emerald-400 font-mono font-extrabold text-base sm:text-lg border-r border-slate-700 select-none';
+        inputCodeDigits.maxLength = 4;
+        inputCodeDigits.placeholder = '0456';
+        helper.innerHTML = 'Ingresa solo los 4 dígitos de la pila. El asunto del correo será <span class="font-mono text-emerald-300">Despacho PL-####</span>.';
+        if (tripControlBar) tripControlBar.classList.add('hidden');
+      }
+    }
+
+    function setOperation(op) {
+      if (state.operation === op) return;
+      state.operation = op;
+      state.tripRecorded = false;
+      if (op === 'REC' && !inputCodeDigits.value) {
+        inputCodeDigits.value = getSuggestedTpoDigits();
+      }
+      syncTripForCurrentTpo();
+      syncOperationUI();
+      renderCategories();
+      updateAllViews();
+    }
+
+    // =========================================================================
+    // MARCA DE AGUA EN FOTO (EXTREMO INFERIOR DERECHO)
+    // =========================================================================
+    function applyWatermarkToFile(file, dateObj = new Date()) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const MAX_DIM = toggleCompress.checked ? 1920 : 2560;
+          let { width, height } = img;
+          if (width > MAX_DIM || height > MAX_DIM) {
+            if (width >= height) {
+              height = Math.round((height * MAX_DIM) / width);
+              width = MAX_DIM;
+            } else {
+              width = Math.round((width * MAX_DIM) / height);
+              height = MAX_DIM;
+            }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Textos de la marca de agua
+          const meta = getCodeMeta();
+          const lineCode = (meta.isRec && state.currentTrip > 1)
+            ? `${meta.formatted} · Viaje ${state.currentTrip}`
+            : meta.formatted;
+          const lineTime = formatWatermarkTimestamp(dateObj);
+
+          const baseFontSize = Math.max(18, Math.round(Math.min(width, height) * 0.032));
+          const padX = Math.round(baseFontSize * 0.65);
+          const padY = Math.round(baseFontSize * 0.45);
+          const margin = Math.round(baseFontSize * 0.7);
+          const lineGap = Math.round(baseFontSize * 0.25);
+
+          ctx.font = `700 ${baseFontSize}px Inter, system-ui, sans-serif`;
+          const w1 = ctx.measureText(lineCode).width;
+          ctx.font = `600 ${Math.round(baseFontSize * 0.85)}px monospace`;
+          const w2 = ctx.measureText(lineTime).width;
+
+          const boxW = Math.max(w1, w2) + padX * 2;
+          const boxH = baseFontSize + Math.round(baseFontSize * 0.85) + lineGap + padY * 2;
+          const x = width - boxW - margin;
+          const y = height - boxH - margin;
+          const radius = Math.round(baseFontSize * 0.4);
+
+          // Fondo oscuro semitransparente con esquinas redondeadas
+          ctx.save();
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
+          ctx.lineWidth = Math.max(1.5, Math.round(baseFontSize * 0.07));
+          ctx.beginPath();
+          ctx.moveTo(x + radius, y);
+          ctx.lineTo(x + boxW - radius, y);
+          ctx.quadraticCurveTo(x + boxW, y, x + boxW, y + radius);
+          ctx.lineTo(x + boxW, y + boxH - radius);
+          ctx.quadraticCurveTo(x + boxW, y + boxH, x + boxW - radius, y + boxH);
+          ctx.lineTo(x + radius, y + boxH);
+          ctx.quadraticCurveTo(x, y + boxH, x, y + boxH - radius);
+          ctx.lineTo(x, y + radius);
+          ctx.quadraticCurveTo(x, y, x + radius, y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Texto alineado a la derecha
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'top';
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = `700 ${baseFontSize}px Inter, system-ui, sans-serif`;
+          ctx.fillText(lineCode, x + boxW - padX, y + padY);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = `600 ${Math.round(baseFontSize * 0.85)}px monospace`;
+          ctx.fillText(lineTime, x + boxW - padX, y + padY + baseFontSize + lineGap);
+          ctx.restore();
+
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              resolve(file);
+              return;
+            }
+            const outFile = new File([blob], file.name || 'foto.jpg', { type: 'image/jpeg' });
+            resolve(outFile);
+          }, 'image/jpeg', toggleCompress.checked ? 0.82 : 0.92);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(file);
+        };
+        img.src = url;
+      });
+    }
+
+    async function handleFilesSelected(fileList, inputEl, fromCamera = false) {
+      const catId = state.activeCategoryId;
+      if (!catId || !fileList || fileList.length === 0) return;
+
+      if (!state.photos[catId]) {
+        state.photos[catId] = [];
+      }
+
+      const rawFiles = Array.from(fileList).filter(f => f.type && f.type.startsWith('image/'));
+      if (inputEl) inputEl.value = '';
+
+      if (rawFiles.length === 0) {
+        showToast('Selecciona archivos de imagen válidos.', 'error');
+        return;
+      }
+
+      const shouldWatermark = fromCamera && toggleWatermark && toggleWatermark.checked;
+      let added = 0;
+
+      for (const file of rawFiles) {
+        const capturedAt = new Date();
+        const processedFile = shouldWatermark
+          ? await applyWatermarkToFile(file, capturedAt)
+          : file;
+
+        const url = URL.createObjectURL(processedFile);
+        state.photos[catId].push({
+          id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          file: processedFile,
+          url,
+          ext: shouldWatermark ? 'jpg' : getFileExtension(processedFile),
+          size: processedFile.size || 0,
+          fromCamera,
+          watermarked: shouldWatermark
+        });
+        added++;
+      }
+
+      renderCategories();
+      updateAllViews();
+      showToast(
+        shouldWatermark
+          ? `${added} ${added === 1 ? 'foto agregada con marca de agua' : 'fotos agregadas con marca de agua'}.`
+          : `${added} ${added === 1 ? 'foto agregada' : 'fotos agregadas'}.`,
+        'success'
+      );
+    }
+
+    function triggerGallery(catId) {
+      state.activeCategoryId = catId;
+      galleryInput.value = '';
+      galleryInput.click();
+    }
+
+    function handleFilesSelected(fileList, inputEl) {
+      const catId = state.activeCategoryId;
+      if (!catId || !fileList || fileList.length === 0) return;
+
+      if (!state.photos[catId]) {
+        state.photos[catId] = [];
+      }
+
+      let added = 0;
+      Array.from(fileList).forEach((file) => {
+        if (!file.type || !file.type.startsWith('image/')) return;
+        const url = URL.createObjectURL(file);
+        state.photos[catId].push({
+          id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          file,
+          url,
+          ext: getFileExtension(file),
+          size: file.size || 0
+        });
+        added++;
+      });
+
+      if (inputEl) inputEl.value = '';
+
+      if (added > 0) {
+        renderCategories();
+        updateAllViews();
+        showToast(`${added} ${added === 1 ? 'foto agregada' : 'fotos agregadas'}.`, 'success');
+      } else {
+        showToast('Selecciona archivos de imagen válidos.', 'error');
+      }
+    }
+
+    function removePhoto(catId, photoId) {
+      const arr = state.photos[catId];
+      if (!arr) return;
+      const idx = arr.findIndex(p => p.id === photoId);
+      if (idx === -1) return;
+      URL.revokeObjectURL(arr[idx].url);
+      arr.splice(idx, 1);
+      renderCategories();
+      updateAllViews();
+    }
+
+    function removeExtraCategory(catId) {
+      const arr = state.photos[catId];
+      if (arr) {
+        arr.forEach(p => URL.revokeObjectURL(p.url));
+        delete state.photos[catId];
+      }
+      state.extraCategories[state.operation] = state.extraCategories[state.operation].filter(c => c.id !== catId);
+      renderCategories();
+      updateAllViews();
+    }
+
+    // =========================================================================
+    // RENDERIZADO DE TARJETAS Y VISTAS
+    // =========================================================================
+    function renderCategories() {
+      const container = document.getElementById('categoriesContainer');
+      if (!container) return;
+      const categories = getActiveCategories();
+
+      container.innerHTML = categories.map((cat) => {
+        const photos = state.photos[cat.id] || [];
+        const isDone = photos.length >= cat.minPhotos;
+        const cardBorder = isDone ? 'border-emerald-500/50 bg-slate-900' : 'border-slate-800 bg-slate-900';
+        const badgeClass = isDone
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+          : 'bg-slate-800 text-slate-400 border-slate-700';
+
+        const thumbsHtml = photos.length > 0 ? `
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+            ${photos.map((p, idx) => {
+              const fileName = buildFileName(cat, idx, photos.length, p.ext);
+              return `
+                <div class="group relative rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
+                  <button type="button" onclick="openPreview('${cat.id}', '${p.id}')" class="block w-full aspect-video overflow-hidden bg-black">
+                    <img src="${p.url}" alt="${escapeHtml(cat.label)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
+                  </button>
+                  <button type="button" onclick="removePhoto('${cat.id}', '${p.id}')"
+                    class="absolute top-1.5 right-1.5 w-7 h-7 rounded-lg bg-slate-950/85 hover:bg-rose-600 text-slate-200 hover:text-white border border-slate-600 flex items-center justify-center transition"
+                    title="Eliminar foto" aria-label="Eliminar foto">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                  </button>
+                  <div class="px-2 py-1.5 border-t border-slate-800">
+                    <div class="photo-name-label font-mono text-[10px] text-amber-300 truncate" data-cat="${cat.id}" data-idx="${idx}" title="${escapeHtml(fileName)}">${escapeHtml(fileName)}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '';
+
+        return `
+          <article class="rounded-2xl border ${cardBorder} p-4 shadow-md transition-colors space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 h-8 rounded-lg shrink-0 font-mono text-xs font-extrabold flex items-center justify-center border ${isDone ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-800 text-amber-400 border-slate-700'}">
+                  ${cat.order}
+                </span>
+                <div class="min-w-0">
+                  <h3 class="text-sm sm:text-base font-bold text-white truncate">${escapeHtml(cat.label)}</h3>
+                  <p class="text-[11px] font-mono text-slate-400 truncate">
+                    ${escapeHtml(buildFileName(cat, 0, Math.max(1, photos.length), 'jpg'))}
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${badgeClass}">
+                  ${isDone ? `✓ ${photos.length}` : 'Pendiente'}
+                </span>
+                ${cat.isExtra ? `
+                  <button type="button" onclick="removeExtraCategory('${cat.id}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/70 text-slate-400 hover:text-rose-200 transition" title="Quitar paso extra">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Botones de captura -->
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="triggerCamera('${cat.id}')"
+                class="py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 hover:bg-amber-500 hover:text-slate-950 border border-slate-700 hover:border-amber-400 text-slate-100 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                  <circle cx="12" cy="13" r="3"/>
+                </svg>
+                <span>Tomar foto</span>
+              </button>
+
+              <button type="button" onclick="triggerGallery('${cat.id}')"
+                class="py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                  <circle cx="9" cy="9" r="2"/>
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                </svg>
+                <span>Galería / PC</span>
+              </button>
+            </div>
+
+            ${thumbsHtml}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function updateAllViews() {
+      const categories = getActiveCategories();
+      const firstCat = categories[0];
+      const meta = getCodeMeta();
+
+      const codeCounter = document.getElementById('codeCounter');
+      if (codeCounter) {
+        codeCounter.textContent = `${meta.digits.length}/${meta.expected}`;
+        codeCounter.className = meta.isComplete
+          ? 'px-3 flex items-center justify-center text-xs font-mono font-bold text-emerald-400 select-none'
+          : 'px-3 flex items-center justify-center text-xs font-mono font-bold text-slate-500 select-none';
+      }
+
+      // Actualizar indicador de viajes en Recepción
+      if (meta.isRec) {
+        const tripBadge = document.getElementById('tripBadge');
+        const tripStatusText = document.getElementById('tripStatusText');
+        const tripNumberDisplay = document.getElementById('tripNumberDisplay');
+        const history = loadHistory();
+        const savedTrips = meta.isComplete ? (history.tpoTrips[meta.formatted] || 0) : 0;
+
+        if (tripNumberDisplay) tripNumberDisplay.textContent = String(state.currentTrip);
+        if (tripBadge) {
+          tripBadge.textContent = `Viaje ${state.currentTrip}`;
+          tripBadge.className = state.currentTrip > 1
+            ? 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0'
+            : 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0';
+        }
+        if (tripStatusText) {
+          tripStatusText.textContent = savedTrips > 0
+            ? `${meta.formatted} ya tiene ${savedTrips} ${savedTrips === 1 ? 'viaje previo' : 'viajes previos'}.`
+            : 'Primer viaje para este TPO.';
+        }
+      }
+
+      const previewSubject = document.getElementById('previewSubject');
+      if (previewSubject) previewSubject.textContent = `Asunto: ${getEmailSubject()}`;
+
+      const previewFile = document.getElementById('previewFile');
+      if (previewFile && firstCat) previewFile.textContent = `Ejemplo: ${buildFileName(firstCat, 0, 1, 'jpg')}`;
+
+      // Actualizar nombres en miniaturas existentes
+      document.querySelectorAll('.photo-name-label').forEach((el) => {
+        const catId = el.getAttribute('data-cat');
+        const idx = parseInt(el.getAttribute('data-idx'), 10);
+        const cat = categories.find(c => c.id === catId);
+        const photos = state.photos[catId] || [];
+        if (cat && photos[idx]) {
+          el.textContent = buildFileName(cat, idx, photos.length, photos[idx].ext);
+        }
+      });
+
+      // Contar progreso y peso
+      let completedSteps = 0;
+      let totalPhotos = 0;
+      let totalBytes = 0;
+      const summaryItems = [];
+
+      categories.forEach((cat) => {
+        const photos = state.photos[cat.id] || [];
+        totalPhotos += photos.length;
+        if (photos.length >= cat.minPhotos) completedSteps++;
+
+        photos.forEach((p, idx) => {
+          totalBytes += p.size || 0;
+          summaryItems.push(buildFileName(cat, idx, photos.length, p.ext));
+        });
+      });
+
+      const totalSteps = categories.length;
+      const pct = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
+
+      // Peso estimado (si comprime, aproximamos a ~0.35 del original cuando supera 450KB)
+      const estBytes = toggleCompress.checked ? Math.round(totalBytes * 0.45) : totalBytes;
+      const mbText = `${(estBytes / (1024 * 1024)).toFixed(1)} MB`;
+
+      const headerProgressText = document.getElementById('headerProgressText');
+      const headerPhotosCount = document.getElementById('headerPhotosCount');
+      const headerPct = document.getElementById('headerPct');
+      const progressBar = document.getElementById('progressBar');
+      const mobileProgressText = document.getElementById('mobileProgressText');
+      const summaryBadge = document.getElementById('summaryBadge');
+      const summarySizeBadge = document.getElementById('summarySizeBadge');
+
+      if (headerProgressText) headerProgressText.textContent = `${completedSteps}/${totalSteps} pasos`;
+      if (headerPhotosCount) headerPhotosCount.textContent = `${totalPhotos} ${totalPhotos === 1 ? 'foto' : 'fotos'}`;
+      if (headerPct) headerPct.textContent = `${pct}%`;
+      if (progressBar) progressBar.style.width = `${pct}%`;
+      if (mobileProgressText) mobileProgressText.textContent = `${completedSteps}/${totalSteps} pasos completos`;
+      if (summaryBadge) summaryBadge.textContent = `${totalPhotos} ${totalPhotos === 1 ? 'archivo' : 'archivos'}`;
+      if (summarySizeBadge) summarySizeBadge.textContent = toggleCompress.checked && totalBytes > 0 ? `~${mbText}` : mbText;
+
+      // Actualizar lista de resumen
+      const summaryList = document.getElementById('summaryList');
+      if (summaryList) {
+        if (summaryItems.length === 0) {
+          summaryList.innerHTML = `<p class="text-slate-500 font-sans text-xs text-center py-3">Aún no has agregado fotos.</p>`;
+        } else {
+          summaryList.innerHTML = summaryItems.map(name => `
+            <div class="flex items-start gap-2 text-slate-300 border-b border-slate-800/80 last:border-0 pb-1 last:pb-0">
+              <span class="text-emerald-400 shrink-0">›</span>
+              <span class="break-all">${escapeHtml(name)}</span>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    // =========================================================================
+    // COMPRESIÓN Y RENOMBRADO DE ARCHIVOS
+    // =========================================================================
+    function compressImageIfNeeded(file) {
+      return new Promise((resolve) => {
+        if (!toggleCompress.checked) {
+          resolve(file);
+          return;
+        }
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const MAX_DIM = 1920;
+          let { width, height } = img;
+          if (width > MAX_DIM || height > MAX_DIM) {
+            if (width >= height) {
+              height = Math.round((height * MAX_DIM) / width);
+              width = MAX_DIM;
+            } else {
+              width = Math.round((width * MAX_DIM) / height);
+              height = MAX_DIM;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob((blob) => {
+            resolve(blob || file);
+          }, 'image/jpeg', 0.82);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(file);
+        };
+        img.src = url;
+      });
+    }
+
+    async function buildRenamedFiles() {
+      const categories = getActiveCategories();
+      const files = [];
+      for (const cat of categories) {
+        const photos = state.photos[cat.id] || [];
+        for (let i = 0; i < photos.length; i++) {
+          const p = photos[i];
+          const finalName = buildFileName(cat, i, photos.length, p.ext);
+          const blob = await compressImageIfNeeded(p.file);
+          const mime = toggleCompress.checked ? 'image/jpeg' : (p.file.type || 'image/jpeg');
+          files.push(new File([blob], finalName, { type: mime }));
+        }
+      }
+      return files;
+    }
+
+    function validateBeforeAction() {
+      const meta = getCodeMeta();
+      if (!meta.isComplete) {
+        inputCodeDigits.focus();
+        showToast(`Completa los ${meta.expected} dígitos de ${meta.prefix}${'#'.repeat(meta.expected)}.`, 'error');
+        return false;
+      }
+      const categories = getActiveCategories();
+      let totalPhotos = 0;
+      categories.forEach(c => { totalPhotos += (state.photos[c.id] || []).length; });
+      if (totalPhotos === 0) {
+        showToast('Agrega al menos una foto antes de continuar.', 'error');
+        return false;
+      }
+      return true;
+    }
+
+    // =========================================================================
+    // ENVÍO POR CORREO Y DESCARGA
+    // =========================================================================
+    function openSendModal() {
+      if (!validateBeforeAction()) return;
+
+      const categories = getActiveCategories();
+      let totalPhotos = 0;
+      categories.forEach(c => { totalPhotos += (state.photos[c.id] || []).length; });
+
+      document.getElementById('sendModalSubject').textContent = getEmailSubject();
+      document.getElementById('sendModalCount').textContent = `${totalPhotos} ${totalPhotos === 1 ? 'foto' : 'fotos'}`;
+
+      let webhookUrl = '';
+      try {
+        webhookUrl = localStorage.getItem(WEBHOOK_STORAGE_KEY) || '';
+      } catch (e) {
+        webhookUrl = '';
+      }
+      const btnWebhook = document.getElementById('btnWebhookSend');
+      if (btnWebhook) {
+        if (webhookUrl) {
+          btnWebhook.classList.remove('hidden');
+        } else {
+          btnWebhook.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('sendModal').classList.remove('hidden');
+    }
+
+    function closeSendModal() {
+      document.getElementById('sendModal').classList.add('hidden');
+    }
+
+    async function sendViaNativeShare() {
+      const btn = document.getElementById('btnNativeShare');
+      btn.disabled = true;
+      try {
+        const files = await buildRenamedFiles();
+        const subject = getEmailSubject();
+        const body = `Registro fotográfico: ${subject}\nFecha: ${getTodayISO()}\nDestino: ${TARGET_EMAIL}\nArchivos (${files.length}):\n${files.map(f => '- ' + f.name).join('\n')}`;
+
+        if (navigator.canShare && navigator.canShare({ files })) {
+          await navigator.share({
+            files,
+            title: subject,
+            text: body
+          });
+          recordCurrentTripIfNeeded();
+          showToast('Abriendo app para enviar fotos...', 'success');
+        } else {
+          showToast('Tu navegador no permite compartir archivos directamente. Usa mailto o Descargar.', 'info');
+        }
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          showToast('No se pudo compartir los archivos en este dispositivo.', 'error');
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function sendViaWebhook() {
+      let url = '';
+      try {
+        url = localStorage.getItem(WEBHOOK_STORAGE_KEY) || '';
+      } catch (e) {
+        url = '';
+      }
+      if (!url) {
+        openConfigModal();
+        return;
+      }
+      const btn = document.getElementById('btnWebhookSend');
+      btn.disabled = true;
+      try {
+        const files = await buildRenamedFiles();
+        const subject = getEmailSubject();
+        const formData = new FormData();
+        formData.append('to', TARGET_EMAIL);
+        formData.append('subject', subject);
+        formData.append('fecha', getTodayISO());
+        formData.append('codigo', getCodeMeta().formatted);
+        files.forEach((file) => formData.append('attachment', file, file.name));
+
+        const res = await fetch(url, { method: 'POST', body: formData });
+        if (res.ok) {
+          recordCurrentTripIfNeeded();
+          showToast(`Enviado correctamente: ${subject}`, 'success');
+          closeSendModal();
+        } else {
+          showToast(`Error del servidor (${res.status}). Revisa la URL del Webhook.`, 'error');
+        }
+      } catch (err) {
+        showToast('Error de red al enviar al Webhook.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function openMailto() {
+      recordCurrentTripIfNeeded();
+      const subject = getEmailSubject();
+      const categories = getActiveCategories();
+      const names = [];
+      categories.forEach((cat) => {
+        const photos = state.photos[cat.id] || [];
+        photos.forEach((p, idx) => names.push(`- ${buildFileName(cat, idx, photos.length, p.ext)}`));
+      });
+
+      const body = `Hola,\n\nAdjunto registro fotográfico de ${subject} (${getTodayISO()}).\n\nFotos:\n${names.join('\n')}\n`;
+      const href = `mailto:${encodeURIComponent(TARGET_EMAIL)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = href;
+      showToast('Abriendo cliente de correo...', 'info');
+    }
+
+    async function downloadLoosePhotos() {
+      if (!validateBeforeAction()) return;
+      try {
+        const files = await buildRenamedFiles();
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const url = URL.createObjectURL(f);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = f.name;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          await new Promise(r => setTimeout(r, 180));
+        }
+        recordCurrentTripIfNeeded();
+        showToast(`${files.length} fotos descargadas y renombradas.`, 'success');
+      } catch (err) {
+        showToast('Error al descargar las fotos.', 'error');
+      }
+    }
+
+    function copyText(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || 'Copiado', 'success');
+      } catch (e) {
+        showToast('No se pudo copiar automáticamente.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // MODALES
+    // =========================================================================
+    function openConfigModal() {
+      let saved = '';
+      try {
+        saved = localStorage.getItem(WEBHOOK_STORAGE_KEY) || '';
+      } catch (e) {
+        saved = '';
+      }
+      document.getElementById('webhookUrlInput').value = saved;
+      document.getElementById('configModal').classList.remove('hidden');
+    }
+
+    function closeConfigModal() {
+      document.getElementById('configModal').classList.add('hidden');
+    }
+
+    function saveWebhookConfig() {
+      const val = document.getElementById('webhookUrlInput').value.trim();
+      try {
+        if (val) {
+          localStorage.setItem(WEBHOOK_STORAGE_KEY, val);
+          showToast('Webhook guardado para envío directo.', 'success');
+        } else {
+          localStorage.removeItem(WEBHOOK_STORAGE_KEY);
+          showToast('Webhook eliminado.', 'info');
+        }
+      } catch (e) {
+        showToast('No se pudo guardar en este navegador.', 'error');
+      }
+      closeConfigModal();
+    }
+
+    function openPreview(catId, photoId) {
+      const categories = getActiveCategories();
+      const cat = categories.find(c => c.id === catId);
+      const photos = state.photos[catId] || [];
+      const idx = photos.findIndex(p => p.id === photoId);
+      if (!cat || idx === -1) return;
+
+      const photo = photos[idx];
+      document.getElementById('previewModalImg').src = photo.url;
+      document.getElementById('previewModalName').textContent = buildFileName(cat, idx, photos.length, photo.ext);
+      document.getElementById('previewModal').classList.remove('hidden');
+    }
+
+    function closePreviewModal() {
+      document.getElementById('previewModal').classList.add('hidden');
+      document.getElementById('previewModalImg').src = '';
+    }
+
+    function openExtraModal() {
+      const input = document.getElementById('extraLabelInput');
+      input.value = '';
+      document.getElementById('extraModal').classList.remove('hidden');
+      input.focus();
+    }
+
+    function closeExtraModal() {
+      document.getElementById('extraModal').classList.add('hidden');
+    }
+
+    function confirmAddExtraCategory() {
+      const raw = document.getElementById('extraLabelInput').value.trim();
+      if (!raw) {
+        showToast('Escribe un nombre para el paso extra.', 'error');
+        return;
+      }
+      const nextNum = String(getActiveCategories().length + 1).padStart(2, '0');
+      const newCat = {
+        id: `extra_${Date.now()}`,
+        order: nextNum,
+        label: raw,
+        slug: toSnakeSlug(raw),
+        minPhotos: 1,
+        isExtra: true
+      };
+      state.extraCategories[state.operation].push(newCat);
+      closeExtraModal();
+      renderCategories();
+      updateAllViews();
+      showToast(`Paso agregado: ${raw}`, 'success');
+    }
+
+    function openClearModal() {
+      document.getElementById('clearModal').classList.remove('hidden');
+    }
+
+    function closeClearModal() {
+      document.getElementById('clearModal').classList.add('hidden');
+    }
+
+    function confirmClearAll() {
+      // Guardar el viaje actual en el historial si tenía fotos cargadas
+      const hasPhotos = Object.values(state.photos).some(arr => arr && arr.length > 0);
+      if (hasPhotos) {
+        recordCurrentTripIfNeeded();
+      }
+
+      Object.values(state.photos).forEach((arr) => {
+        arr.forEach(p => URL.revokeObjectURL(p.url));
+      });
+      state.photos = {};
+      state.extraCategories = { REC: [], DES: [] };
+      state.tripRecorded = false;
+
+      if (state.operation === 'REC') {
+        inputCodeDigits.value = getSuggestedTpoDigits();
+        syncTripForCurrentTpo();
+      } else {
+        inputCodeDigits.value = '';
+      }
+
+      closeClearModal();
+      renderCategories();
+      updateAllViews();
+      showToast('Formulario limpio para nueva volqueta.', 'info');
+    }
+
+    // Arrancar al cargar la página
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
