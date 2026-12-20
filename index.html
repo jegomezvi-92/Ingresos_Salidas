@@ -679,21 +679,6 @@
       return `${formatted}${tripTag}_${category.order}_${category.slug}${suffix}.${safeExt}`;
     }
 
-    function getTodayISO() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    }
-
-    function buildFileName(category, indexInCategory, totalInCategory, ext = 'jpg') {
-      const { formatted } = getCodeMeta();
-      let suffix = '';
-      if (totalInCategory > 1) {
-        suffix = `_${String(indexInCategory + 1).padStart(2, '0')}`;
-      }
-      const safeExt = toggleCompress.checked ? 'jpg' : (ext || 'jpg').toLowerCase();
-      return `${formatted}_${category.order}_${category.slug}${suffix}.${safeExt}`;
-    }
-
     // =========================================================================
     // OPERACIÓN (RECEPCIÓN / DESPACHO)
     // =========================================================================
@@ -897,43 +882,16 @@
       );
     }
 
+    function triggerCamera(catId) {
+      state.activeCategoryId = catId;
+      cameraInput.value = '';
+      cameraInput.click();
+    }
+
     function triggerGallery(catId) {
       state.activeCategoryId = catId;
       galleryInput.value = '';
       galleryInput.click();
-    }
-
-    function handleFilesSelected(fileList, inputEl) {
-      const catId = state.activeCategoryId;
-      if (!catId || !fileList || fileList.length === 0) return;
-
-      if (!state.photos[catId]) {
-        state.photos[catId] = [];
-      }
-
-      let added = 0;
-      Array.from(fileList).forEach((file) => {
-        if (!file.type || !file.type.startsWith('image/')) return;
-        const url = URL.createObjectURL(file);
-        state.photos[catId].push({
-          id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          file,
-          url,
-          ext: getFileExtension(file),
-          size: file.size || 0
-        });
-        added++;
-      });
-
-      if (inputEl) inputEl.value = '';
-
-      if (added > 0) {
-        renderCategories();
-        updateAllViews();
-        showToast(`${added} ${added === 1 ? 'foto agregada' : 'fotos agregadas'}.`, 'success');
-      } else {
-        showToast('Selecciona archivos de imagen válidos.', 'error');
-      }
     }
 
     function removePhoto(catId, photoId) {
